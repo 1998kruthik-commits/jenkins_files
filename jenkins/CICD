@@ -4,7 +4,14 @@ pipeline {
 
     environment {
 
-        VM_IP = "YOUR_PUBLIC_IP"
+        VM_IP = "20.xxx.xxx.xxx"
+
+    }
+
+    tools {
+
+        maven 'Maven'
+        jdk 'Java17'
 
     }
 
@@ -14,7 +21,9 @@ pipeline {
 
             steps {
 
-                checkout scm
+                git branch: 'main',
+                credentialsId: 'github-creds',
+                url: 'https://github.com/1998kruthik-commits/CICD.git'
 
             }
 
@@ -40,11 +49,11 @@ pipeline {
 
         }
 
-        stage('Archive WAR') {
+        stage('Archive') {
 
             steps {
 
-                archiveArtifacts artifacts: '**/*.war'
+                archiveArtifacts artifacts: '**/*.war', fingerprint: true
 
             }
 
@@ -106,11 +115,17 @@ pipeline {
 
         }
 
-        stage('Deploy using Ansible') {
+        stage('Deploy') {
 
             steps {
 
-                sh 'ansible-playbook -i hosts deploy.yml'
+                sshagent(credentials: ['azure-vm-ssh']) {
+
+                    sh '''
+                    ansible-playbook -i hosts deploy.yml
+                    '''
+
+                }
 
             }
 
@@ -121,9 +136,33 @@ pipeline {
             steps {
 
                 sh '''
-                curl http://${VM_IP}:8080/Amazon/ || exit 1
+                sleep 20
+                curl -I http://${VM_IP}:8080/Amazon/
                 '''
+
             }
+
+        }
+
+    }
+
+    post {
+
+        always {
+
+            cleanWs()
+
+        }
+
+        success {
+
+            echo 'Pipeline Successful'
+
+        }
+
+        failure {
+
+            echo 'Pipeline Failed'
 
         }
 

@@ -1,0 +1,96 @@
+---
+- name: Configure Tomcat Server
+  hosts: webservers
+  become: yes
+
+  vars:
+    tomcat_version: "9.0.95"
+    tomcat_url: "https://archive.apache.org/dist/tomcat/tomcat-9/v9.0.95/bin/apache-tomcat-9.0.95.tar.gz"
+    tomcat_home: "/opt/tomcat"
+
+  tasks:
+
+    - name: Update apt cache
+      apt:
+        update_cache: yes
+
+    - name: Install Java
+      apt:
+        name: openjdk-17-jdk
+        state: present
+
+    - name: Create Tomcat user
+      user:
+        name: tomcat
+        shell: /bin/false
+        home: "{{ tomcat_home }}"
+
+    - name: Download Tomcat
+      get_url:
+        url: "{{ tomcat_url }}"
+        dest: /tmp/tomcat.tar.gz
+
+    - name: Create Tomcat directory
+      file:
+        path: "{{ tomcat_home }}"
+        state: directory
+
+    - name: Extract Tomcat
+      unarchive:
+        src: /tmp/tomcat.tar.gz
+        dest: "{{ tomcat_home }}"
+        remote_src: yes
+        extra_opts:
+          - --strip-components=1
+
+    - name: Set ownership
+      file:
+        path: "{{ tomcat_home }}"
+        owner: tomcat
+        group: tomcat
+        recurse: yes
+
+    - name: Create Tomcat service
+      copy:
+        dest: /etc/systemd/system/tomcat.service
+        content: |
+          [Unit]
+          Description=Apache Tomcat
+          After=network.target
+
+          [Service]
+          Type=forking
+
+          User=tomcat
+          Group=tomcat
+
+          Environment=JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+          Environment=CATALINA_PID=/opt/tomcat/temp/tomcat.pid
+
+          ExecStart=/opt/tomcat/bin/startup.sh
+          ExecStop=/opt/tomcat/bin/shutdown.sh
+
+          Restart=always
+
+          [Install]
+          WantedBy=multi-user.target
+
+    - name: Enable Tomcat
+      systemd:
+        daemon_reload: yes
+        name: tomcat
+        enabled: yes
+        state: started
+
+    - name: Copy WAR
+      copy:
+        src: /home/azureuser/git/Amazon/Amazon/Amazon-Web/target/Amazon.war
+        dest: /opt/tomcat/webapps/devops-e2e-app.war
+        owner: tomcat
+        group: tomcat
+        mode: '0644'
+
+    - name: Restart Tomcat
+      systemd:
+        name: tomcat
+        state: restarted
