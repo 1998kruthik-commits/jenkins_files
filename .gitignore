@@ -1,10 +1,12 @@
 # Terraform
-.terraform/
+Terraform/.terraform/
+**/.terraform/
 *.tfstate
 *.tfstate.*
 .terraform.lock.hcl
 
-# Jenkins
+# Maven
 target/
-*.war\
 
+# Keys
+*.pem
